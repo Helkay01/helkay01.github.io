@@ -1,0 +1,459 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen Fingerprint Consistency Tester</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 16px;
+  background: #10151e;
+  color: #e8edf5;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+h1 { font-size: 21px; margin: 0 0 5px; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+
+.subtitle { color: #9ba8ba; margin-bottom: 18px; }
+
+.card {
+  background: #1a2330;
+  border: 1px solid #2b394a;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 13px;
+}
+
+.metric {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid #2b394a;
+}
+
+.metric:last-child { border-bottom: 0; }
+
+.metric span:first-child { color: #aeb9c8; }
+.metric strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  padding: 10px;
+  border-radius: 7px;
+  margin: 8px 0;
+  background: #273342;
+  border-left: 4px solid #8795a8;
+}
+
+.good { border-color: #36c98b; }
+.warn { border-color: #f2b84b; }
+.bad { border-color: #f06464; }
+
+.good strong { color: #55dfa4; }
+.warn strong { color: #ffc968; }
+.bad strong { color: #ff7777; }
+
+button {
+  background: #3278db;
+  border: 0;
+  border-radius: 7px;
+  color: white;
+  padding: 10px 14px;
+  margin: 4px 4px 4px 0;
+  font-size: 14px;
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #c4d1e0;
+  font-size: 12px;
+}
+
+.small { color: #98a6b8; font-size: 12px; }
+#log { max-height: 220px; overflow: auto; }
+</style>
+</head>
+
+<body>
+
+<h1>Screen Fingerprint Consistency Tester</h1>
+<div class="subtitle">
+Live inspection of JavaScript-visible screen and viewport properties
+</div>
+
+<div class="card">
+  <h2>Overall assessment</h2>
+  <div id="summary" class="status">Collecting measurements...</div>
+  <div id="issues"></div>
+</div>
+
+<div class="card">
+  <h2>Screen API</h2>
+  <div id="screenData"></div>
+</div>
+
+<div class="card">
+  <h2>Viewport and window</h2>
+  <div id="viewportData"></div>
+</div>
+
+<div class="card">
+  <h2>DPR and physical-pixel estimates</h2>
+  <div id="physicalData"></div>
+</div>
+
+<div class="card">
+  <h2>Orientation and display</h2>
+  <div id="orientationData"></div>
+</div>
+
+<div class="card">
+  <h2>Related browser signals</h2>
+  <div id="browserData"></div>
+</div>
+
+<div class="card">
+  <h2>Consistency checks</h2>
+  <div id="checks"></div>
+</div>
+
+<div class="card">
+  <h2>Live change monitor</h2>
+  <div class="small">Detects changes to screen, DPR and viewport values.</div>
+  <pre id="log">Waiting...</pre>
+  <button onclick="clearLog()">Clear log</button>
+  <button onclick="copyReport()">Copy report</button>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+let previousSnapshot = "";
+let logs = [];
+
+function metric(name, value) {
+  return `<div class="metric">
+    <span>${name}</span>
+    <strong>${value}</strong>
+  </div>`;
+}
+
+function px(value) {
+  return Number.isFinite(value) ? value + " px" : "N/A";
+}
+
+function round(value, digits = 2) {
+  return Number.isFinite(value)
+    ? Number(value.toFixed(digits))
+    : "N/A";
+}
+
+function addLog(message) {
+  const time = new Date().toLocaleTimeString();
+  logs.unshift(`[${time}] ${message}`);
+  logs = logs.slice(0, 50);
+  $("log").textContent = logs.join("\n");
+}
+
+function clearLog() {
+  logs = [];
+  $("log").textContent = "Log cleared.";
+}
+
+function copyReport() {
+  const report = document.documentElement.innerText;
+  navigator.clipboard.writeText(report)
+    .then(() => alert("Report copied"))
+    .catch(() => alert("Clipboard access unavailable"));
+}
+
+function snapshot() {
+  const s = window.screen;
+
+  return {
+    screenWidth: s.width,
+    screenHeight: s.height,
+    availWidth: s.availWidth,
+    availHeight: s.availHeight,
+    availLeft: s.availLeft,
+    availTop: s.availTop,
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    outerWidth: window.outerWidth,
+    outerHeight: window.outerHeight,
+    dpr: window.devicePixelRatio,
+    orientation: s.orientation?.type || "unavailable",
+    angle: s.orientation?.angle ?? "unavailable",
+    colorDepth: s.colorDepth,
+    pixelDepth: s.pixelDepth
+  };
+}
+
+function check(label, condition, detail, severity = "warn") {
+  return {
+    label,
+    condition,
+    detail,
+    severity
+  };
+}
+
+function render() {
+  const s = window.screen;
+  const dpr = window.devicePixelRatio;
+
+  const sw = s.width;
+  const sh = s.height;
+  const aw = s.availWidth;
+  const ah = s.availHeight;
+
+  const iw = window.innerWidth;
+  const ih = window.innerHeight;
+
+  const ow = window.outerWidth;
+  const oh = window.outerHeight;
+
+  const estimatedPhysicalWidth = sw * dpr;
+  const estimatedPhysicalHeight = sh * dpr;
+
+  const physicalRoundedWidth = Math.round(estimatedPhysicalWidth);
+  const physicalRoundedHeight = Math.round(estimatedPhysicalHeight);
+
+  const checks = [];
+
+  // Screen dimensions must be positive.
+  checks.push(check(
+    "Valid screen dimensions",
+    sw > 0 && sh > 0,
+    `${sw} × ${sh}`,
+    "bad"
+  ));
+
+  // Available screen dimensions should not exceed total screen dimensions.
+  checks.push(check(
+    "Available screen does not exceed total screen",
+    aw <= sw && ah <= sh && aw > 0 && ah > 0,
+    `Screen: ${sw} × ${sh}; available: ${aw} × ${ah}`,
+    "bad"
+  ));
+
+  // DPR should be positive and finite.
+  checks.push(check(
+    "Valid devicePixelRatio",
+    Number.isFinite(dpr) && dpr > 0,
+    `DPR: ${dpr}`,
+    "bad"
+  ));
+
+  // Screen should generally be at least as large as the viewport.
+  checks.push(check(
+    "Viewport versus screen",
+    iw <= sw && ih <= sh,
+    `Viewport: ${iw} × ${ih}; screen: ${sw} × ${sh}. ` +
+    "A larger viewport can occur in some configurations.",
+    "warn"
+  ));
+
+  // Available dimensions should be plausible relative to screen.
+  checks.push(check(
+    "Available area is plausible",
+    aw <= sw && ah <= sh,
+    `Available: ${aw} × ${ah}; screen: ${sw} × ${sh}`,
+    "bad"
+  ));
+
+  // CSS screen dimensions multiplied by DPR should produce
+  // near-integer physical dimensions.
+  const physicalWidthFraction =
+    Math.abs(estimatedPhysicalWidth - Math.round(estimatedPhysicalWidth));
+
+  const physicalHeightFraction =
+    Math.abs(estimatedPhysicalHeight - Math.round(estimatedPhysicalHeight));
+
+  checks.push(check(
+    "DPR produces near-integer physical dimensions",
+    physicalWidthFraction < 0.05 &&
+    physicalHeightFraction < 0.05,
+    `Estimated physical size: ${round(estimatedPhysicalWidth, 2)} × ` +
+    `${round(estimatedPhysicalHeight, 2)}. ` +
+    `Rounded: ${physicalRoundedWidth} × ${physicalRoundedHeight}`,
+    "warn"
+  ));
+
+  // Check whether available dimensions are smaller than total dimensions.
+  checks.push(check(
+    "Available dimensions do not exceed screen dimensions",
+    aw <= sw && ah <= sh,
+    `Available width difference: ${sw - aw}; ` +
+    `height difference: ${sh - ah}`,
+    "bad"
+  ));
+
+  // Orientation consistency.
+  const portrait = sh >= sw;
+  const orientationType = s.orientation?.type || "";
+
+  let orientationOkay = true;
+
+  if (orientationType.includes("portrait") && !portrait)
+    orientationOkay = false;
+
+  if (orientationType.includes("landscape") && portrait)
+    orientationOkay = false;
+
+  checks.push(check(
+    "Orientation matches screen dimensions",
+    orientationOkay,
+    `Screen: ${sw} × ${sh}; orientation: ${orientationType || "unknown"}`,
+    "warn"
+  ));
+
+  // Compare inner and outer dimensions.
+  checks.push(check(
+    "Window dimensions are plausible",
+    ow >= iw && oh >= ih,
+    `Outer: ${ow} × ${oh}; inner: ${iw} × ${ih}. ` +
+    "Some mobile browsers may report unusual outer dimensions.",
+    "warn"
+  ));
+
+  // Build screen section.
+  $("screenData").innerHTML =
+    metric("screen.width", px(sw)) +
+    metric("screen.height", px(sh)) +
+    metric("screen.availWidth", px(aw)) +
+    metric("screen.availHeight", px(ah)) +
+    metric("screen.availLeft", px(s.availLeft)) +
+    metric("screen.availTop", px(s.availTop)) +
+    metric("screen.colorDepth", s.colorDepth + " bits") +
+    metric("screen.pixelDepth", s.pixelDepth + " bits");
+
+  // Viewport section.
+  $("viewportData").innerHTML =
+    metric("window.innerWidth", px(iw)) +
+    metric("window.innerHeight", px(ih)) +
+    metric("window.outerWidth", px(ow)) +
+    metric("window.outerHeight", px(oh)) +
+    metric("documentElement.clientWidth", px(
+      document.documentElement.clientWidth
+    )) +
+    metric("documentElement.clientHeight", px(
+      document.documentElement.clientHeight
+    )) +
+    metric("visualViewport.width", px(
+      window.visualViewport?.width
+    )) +
+    metric("visualViewport.height", px(
+      window.visualViewport?.height
+    )) +
+    metric("visualViewport.scale", round(
+      window.visualViewport?.scale
+    ));
+
+  // DPR section.
+  $("physicalData").innerHTML =
+    metric("devicePixelRatio", dpr) +
+    metric("Estimated physical width", round(estimatedPhysicalWidth, 2)) +
+    metric("Estimated physical height", round(estimatedPhysicalHeight, 2)) +
+    metric("Nearest integer physical resolution",
+      physicalRoundedWidth + " × " + physicalRoundedHeight) +
+    metric("Width rounding difference",
+      round(physicalWidthFraction, 4)) +
+    metric("Height rounding difference",
+      round(physicalHeightFraction, 4));
+
+  // Orientation section.
+  $("orientationData").innerHTML =
+    metric("Screen orientation",
+      s.orientation?.type || "Unavailable") +
+    metric("Orientation angle",
+      s.orientation?.angle ?? "Unavailable") +
+    metric("Portrait / landscape",
+      portrait ? "Portrait" : "Landscape") +
+    metric("CSS screen aspect ratio",
+      round(sw / sh, 4)) +
+    metric("Viewport aspect ratio",
+      round(iw / ih, 4));
+
+  // Other browser signals.
+  $("browserData").innerHTML =
+    metric("navigator.userAgent", navigator.userAgent) +
+    metric("navigator.platform", navigator.platform) +
+    metric("navigator.maxTouchPoints", navigator.maxTouchPoints) +
+    metric("navigator.hardwareConcurrency",
+      navigator.hardwareConcurrency ?? "Unavailable") +
+    metric("navigator.deviceMemory",
+      navigator.deviceMemory ?? "Unavailable") +
+    metric("Touch event support",
+      "ontouchstart" in window ? "Yes" : "No") +
+    metric("Pointer coarse",
+      matchMedia("(pointer: coarse)").matches ? "Yes" : "No") +
+    metric("Hover support",
+      matchMedia("(hover: hover)").matches ? "Yes" : "No");
+
+  // Display all checks.
+  let passed = 0;
+  let failed = 0;
+
+  $("checks").innerHTML = checks.map(c => {
+    if (c.condition) passed++;
+    else failed++;
+
+    return `<div class="status ${c.condition ? "good" : c.severity}">
+      <strong>${c.condition ? "PASS" : "CHECK"}: ${c.label}</strong>
+      <div>${c.detail}</div>
+    </div>`;
+  }).join("");
+
+  $("summary").className =
+    "status " + (failed === 0 ? "good" : "warn");
+
+  $("summary").innerHTML =
+    `<strong>${passed} passed / ${failed} need attention</strong>
+     <div>These are heuristic checks, not proof of a real-device identity.</div>`;
+
+  // Detect changes.
+  const current = JSON.stringify(snapshot());
+
+  if (previousSnapshot && current !== previousSnapshot) {
+    const old = JSON.parse(previousSnapshot);
+    const now = snapshot();
+
+    for (const key in now) {
+      if (old[key] !== now[key]) {
+        addLog(`${key}: ${old[key]} → ${now[key]}`);
+      }
+    }
+  }
+
+  previousSnapshot = current;
+}
+
+render();
+
+// Continuously update.
+setInterval(render, 1000);
+
+window.addEventListener("resize", render);
+window.addEventListener("orientationchange", render);
+window.visualViewport?.addEventListener("resize", render);
+window.addEventListener("pageshow", render);
+
+})();
+</script>
+
+</body>
+</html>

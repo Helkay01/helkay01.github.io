@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mobile vs Desktop Fingerprint Detector (rtmark-style)</title>
+<title>Mobile-Only Fingerprint Probe (green = mobile, red = desktop leak)</title>
 <style>
   body { font-family: ui-monospace, Menlo, Consolas, monospace; margin: 16px; background:#0d1117; color:#c9d1d9; }
   h1 { font-size: 18px; }
@@ -14,31 +14,24 @@
   .k { color:#79c0ff; white-space: nowrap; }
   .v { color:#c9d1d9; word-break: break-all; }
   .pass { color:#3fb950; font-weight: bold; }   /* green: mobile-consistent */
-  .fail { color:#f85149; font-weight: bold; }   /* red:   desktop-consistent */
-  .warn { color:#d29922; font-weight: bold; }   /* unknown / inconclusive */
+  .fail { color:#f85149; font-weight: bold; }   /* red:   desktop-only leak */
+  .skip { color:#6e7681; }                      /* grey:  n/a on mobile */
   .score { font-size: 15px; margin: 12px 0; padding: 8px; border-radius: 6px; }
   .score.mobile { background:#0f2d16; border:1px solid #238636; color:#3fb950; }
   .score.desktop{ background:#2d1010; border:1px solid #b62324; color:#f85149; }
-  .score.mixed  { background:#2d2407; border:1px solid #9e6a03; color:#d29922; }
-  code { color:#a5d6ff; }
 </style>
 </head>
 <body>
-<h1>Fingerprint Probe — <span class="pass">green = mobile signal</span> / <span class="fail">red = desktop signal</span></h1>
+<h1>Mobile-Only Fingerprint Probe — <span class="pass">green = mobile</span> / <span class="fail">red = desktop leak</span></h1>
 <div id="score"></div>
 <div id="out"></div>
 
 <script>
-/* ------------------------------------------------------------------
-   Helpers
-   ------------------------------------------------------------------ */
 const out = document.getElementById('out');
 const scoreEl = document.getElementById('score');
+let PASS = 0, FAIL = 0;
 
-let PASS = 0, FAIL = 0, WARN = 0;
-
-function row(section, key, value, verdict /* 'pass' | 'fail' | 'warn' */, note = '') {
-  // Each section gets its own table
+function row(section, key, value, verdict, note = '') {
   let tbl = section.__tbl;
   if (!tbl) {
     const h2 = document.createElement('h2');
@@ -52,208 +45,162 @@ function row(section, key, value, verdict /* 'pass' | 'fail' | 'warn' */, note =
   const tr = document.createElement('tr');
   tr.innerHTML = `<td class="k">${key}</td>
                   <td class="v">${String(value).replace(/</g,'&lt;')}</td>
-                  <td class="${verdict}">${verdict.toUpperCase()}${note?' — '+note:''}</td>`;
+                  <td class="${verdict}">${verdict === 'skip' ? 'n/a' : verdict.toUpperCase()}${note?' — '+note:''}</td>`;
   tbl.appendChild(tr);
   if (verdict === 'pass') PASS++;
   else if (verdict === 'fail') FAIL++;
-  else WARN++;
 }
 
-/* ------------------------------------------------------------------
-   Sections mirroring the obfuscated code's feature buckets
-   ------------------------------------------------------------------ */
 const S = {
-  ua      : {name:'User-Agent & Client Hints (code: x(), In(), userAgentData)'},
-  screen  : {name:'Screen / Viewport (code: sw, sh, ow, oh, iw, ih, av, dpr)'},
-  touch   : {name:'Touch & Pointer (code: ontouchstart, maxTouchPoints)'},
-  navig   : {name:'Navigator props (code: plt, hc, dm, conn, langs)'},
-  plugins : {name:'Plugins / MIME (code: p(), on())'},
-  webgl   : {name:'WebGL vendor / renderer (code: In(), Qn(), Zn(), rr(), er())'},
-  canvas  : {name:'Canvas fingerprint (code: canvas hash / cH)'},
-  media   : {name:'Media / Audio / Color gamut (code: ln(), e())'},
-  battery : {name:'Battery (code: e() async)'},
-  hidden  : {name:'Hidden-iframe render test (code: IntersectionObserver t())'},
-  apis    : {name:'Desktop-only / Mobile-only APIs (code: e(), fnsre list)'},
-  gpu     : {name:'Hardware / GPU heuristics (code: z, is_suspicious)'},
-  bot     : {name:'Bot / emulator heuristics (code: Phantom, webdriver, hidden)'},
+  ua      : {name:'User-Agent & Client Hints'},
+  screen  : {name:'Screen / Viewport (mobile resolution check)'},
+  touch   : {name:'Touch & Pointer'},
+  navig   : {name:'Navigator props'},
+  plugins : {name:'Plugins / MIME'},
+  webgl   : {name:'WebGL vendor / renderer'},
+  canvas  : {name:'Canvas fingerprint'},
+  media   : {name:'Media / Audio / Color gamut'},
+  apis    : {name:'Desktop-only APIs that must NOT appear on mobile'},
+  mobileOnly: {name:'Mobile-only APIs that MUST appear'},
+  bot     : {name:'Bot / emulator heuristics'},
+  hidden  : {name:'Hidden-iframe render test'},
 };
 
 /* ======================= 1. User-Agent ======================= */
 (() => {
   const ua = navigator.userAgent || '';
-  // The obfuscated code uses: /(iphone|ipad|android|(windows phone))/i
-  const isMobileUA = /(iphone|ipad|android|(windows phone))/i.test(ua);
-  row(S.ua, 'navigator.userAgent', ua, isMobileUA ? 'pass' : 'fail',
-      isMobileUA ? 'matches mobile regex' : 'no mobile token');
+  const isMobileUA = /(iphone|ipad|android|(windows phone)|mobile)/i.test(ua);
+  row(S.ua, 'navigator.userAgent matches mobile regex',
+      isMobileUA ? 'yes' : 'no',
+      isMobileUA ? 'pass' : 'fail',
+      isMobileUA ? 'mobile UA token present' : 'no mobile token — desktop UA');
 
-  // userAgentData.mobile — the modern signal the script relies on
   if (navigator.userAgentData) {
     const m = !!navigator.userAgentData.mobile;
-    row(S.ua, 'userAgentData.mobile', m, m ? 'pass' : 'fail');
-    row(S.ua, 'userAgentData.platform', navigator.userAgentData.platform,
-        /android|ios|chrome os/i.test(navigator.userAgentData.platform) ? 'pass' : 'fail');
+    row(S.ua, 'userAgentData.mobile', m, m ? 'pass' : 'fail',
+        m ? 'reports mobile' : 'reports desktop');
+    // Real spoof: UA says mobile but hints say desktop
+    if (isMobileUA && !m) {
+      row(S.ua, 'UA vs userAgentData.mobile mismatch', 'YES', 'fail',
+          'spoof: UA claims mobile, hints say desktop');
+    }
+    row(S.ua, 'userAgentData.platform',
+        navigator.userAgentData.platform,
+        /android|ios/i.test(navigator.userAgentData.platform) ? 'pass' : 'fail');
 
-    // high-entropy hints (async) — the script calls getHighEntropyValues
     navigator.userAgentData.getHighEntropyValues(
-      ['model','platformVersion','uaFullVersion','architecture','bitness','wow64']
+      ['model','platformVersion','uaFullVersion','architecture','bitness']
     ).then(h => {
       row(S.ua, 'hints.model', h.model || '(empty)',
-          h.model && h.model !== '' ? 'pass' : 'fail', 'real phones report model');
-      row(S.ua, 'hints.platformVersion', h.platformVersion || '(empty)',
-          h.platformVersion ? 'pass' : 'warn');
+          h.model && h.model !== '' ? 'pass' : 'fail',
+          h.model ? 'real phones report model' : 'empty model — emulator/desktop');
       row(S.ua, 'hints.architecture', h.architecture || '(empty)',
           (h.architecture === '' || h.architecture === 'arm') ? 'pass' : 'fail',
-          'desktop x86 => red');
+          h.architecture === 'x86' ? 'desktop x86' : '');
       row(S.ua, 'hints.bitness', h.bitness || '(empty)',
           h.bitness === '' ? 'pass' : 'fail');
     }).catch(()=>{});
   } else {
+    // Safari/iOS legitimately has no userAgentData
     row(S.ua, 'userAgentData', 'not present',
-        /safari/i.test(ua) && isMobileUA ? 'pass' : 'warn');
+        /safari/i.test(ua) && isMobileUA ? 'pass' : 'skip');
   }
 
-  // navigator.platform — the script reads n.Pg? actually n.Cg = "platform"
   const plt = navigator.platform || '';
   row(S.ua, 'navigator.platform', plt,
       /iphone|ipad|android|linux arm/i.test(plt) ? 'pass' : 'fail');
-  // vendor
-  row(S.ua, 'navigator.vendor', navigator.vendor || '',
-      navigator.vendor === 'Apple Computer, Inc.' && isMobileUA ? 'pass' :
-      navigator.vendor === 'Google Inc.' ? 'warn' : 'warn');
 })();
 
 /* ======================= 2. Screen / Viewport ======================= */
 (() => {
   const s = screen, w = window;
   const width = s.width, height = s.height;
-  const innerW = w.innerWidth, innerH = w.innerHeight;
-  const availW = s.availWidth, availH = s.availHeight;
+  const minDim = Math.min(width, height);
+  const maxDim = Math.max(width, height);
   const dpr = w.devicePixelRatio || 1;
 
-  // Heuristic used by the code: small screen + touch + mobile UA = phone
-  const small = Math.min(width, height) <= 480;
+  // Normal mobile resolution check (portrait, small min dimension)
+  const small = minDim <= 480 && maxDim <= 1000;
   row(S.screen, 'screen.width x height', `${width} x ${height}`,
-      small ? 'pass' : 'fail', small ? 'phone-sized' : 'desktop-sized');
+      small ? 'pass' : 'fail',
+      small ? 'normal mobile resolution' : 'desktop-sized resolution');
 
-  row(S.screen, 'window.innerWidth x innerHeight', `${innerW} x ${innerH}`,
-      Math.min(innerW, innerH) <= 480 ? 'pass' : 'fail');
+  // window.innerWidth matches screen on real phones (no chrome gutters)
+  row(S.screen, 'window.innerWidth x innerHeight', `${w.innerWidth} x ${w.innerHeight}`,
+      Math.min(w.innerWidth, w.innerHeight) <= 480 ? 'pass' : 'fail');
 
-  row(S.screen, 'screen.availWidth x availHeight', `${availW} x ${availH}`,
-      Math.min(availW, availH) <= 480 ? 'pass' : 'fail');
+  // availWidth <= screen.width on mobile
+  row(S.screen, 'screen.availWidth x availHeight', `${s.availWidth} x ${s.availHeight}`,
+      s.availWidth <= s.width && s.availHeight <= s.height ? 'pass' : 'fail');
 
-  // portrait orientation is the normal mobile posture
+  // portrait is the normal mobile posture
+  const portrait = s.orientation && s.orientation.type.startsWith('portrait');
   row(S.screen, 'orientation', s.orientation ? s.orientation.type : 'n/a',
-      (s.orientation && s.orientation.type.startsWith('portrait')) ? 'pass' : 'fail');
+      portrait ? 'pass' : 'fail');
 
   // DPR: phones are 2–4; desktop 1 or 1.5
   row(S.screen, 'devicePixelRatio', dpr,
       dpr >= 2 ? 'pass' : 'fail', dpr >= 2 ? 'high-DPI phone' : 'desktop DPR');
 
+  // colorDepth >= 24 (both, so just informational)
   row(S.screen, 'screen.colorDepth', s.colorDepth,
-      s.colorDepth >= 24 ? 'pass' : 'warn');
-
-  // window.outerWidth vs innerWidth: on desktop outer > inner (chrome); on phone they are equal
-  row(S.screen, 'outerWidth - innerWidth', w.outerWidth - innerW,
-      (Math.abs(w.outerWidth - innerW) < 2) ? 'pass' : 'fail',
-      'desktops have browser chrome');
-  row(S.screen, 'outerHeight - innerHeight', w.outerHeight - innerH,
-      (Math.abs(w.outerHeight - innerH) < 2) ? 'pass' : 'fail');
-
-  // frame depth — the script checks window.top !== window.self
-  row(S.screen, 'window.top === window.self', (w.top === w.self),
-      (w.top === w.self) ? 'pass' : 'warn', 'iframed');
+      s.colorDepth >= 24 ? 'pass' : 'skip');
 })();
 
 /* ======================= 3. Touch / Pointer ======================= */
 (() => {
   const mp = navigator.maxTouchPoints || 0;
-  const touch = ('ontouchstart' in window) || mp > 0;
   row(S.touch, "'ontouchstart' in window", ('ontouchstart' in window),
       ('ontouchstart' in window) ? 'pass' : 'fail');
   row(S.touch, 'navigator.maxTouchPoints', mp, mp > 0 ? 'pass' : 'fail');
-
-  let te = false;
-  try { te = 'TouchEvent' in window; } catch(e){}
-  row(S.touch, "'TouchEvent' in window", te, te ? 'pass' : 'fail');
-
-  let pe = 0;
-  try { pe = (window.PointerEvent && navigator.maxTouchPoints) ? navigator.maxTouchPoints : 0; } catch(e){}
-  row(S.touch, 'PointerEvent && touch points', pe, pe > 0 ? 'pass' : 'fail');
-
-  // The script checks screen.orientation / DeviceOrientation
+  row(S.touch, "'TouchEvent' in window", ('TouchEvent' in window),
+      ('TouchEvent' in window) ? 'pass' : 'fail');
   row(S.touch, "'DeviceOrientationEvent'", ('DeviceOrientationEvent' in window),
       ('DeviceOrientationEvent' in window) ? 'pass' : 'fail');
   row(S.touch, "'DeviceMotionEvent'", ('DeviceMotionEvent' in window),
       ('DeviceMotionEvent' in window) ? 'pass' : 'fail');
-  // gyroscope-class API mobile has; desktop usually reports it too, so warn
-  row(S.touch, "'Gyroscope'", ('Gyroscope' in window),
-      ('Gyroscope' in window) ? 'pass' : 'warn');
 })();
 
 /* ======================= 4. Navigator ======================= */
 (() => {
   row(S.navig, 'hardwareConcurrency', navigator.hardwareConcurrency || 0,
-      (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 8) ? 'pass' : 'warn',
-      'phones 4–8 cores; desktops often 12+');
-
+      (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 8) ? 'pass' : 'fail',
+      'phones 4–8 cores');
   row(S.navig, 'deviceMemory', navigator.deviceMemory || 'undefined',
-      (navigator.deviceMemory && navigator.deviceMemory <= 8) ? 'pass' : 'warn');
-
-  row(S.navig, 'language', navigator.language,
-      navigator.language ? 'pass' : 'warn');
+      (navigator.deviceMemory && navigator.deviceMemory <= 8) ? 'pass' : 'fail');
+  row(S.navig, 'language', navigator.language, 'pass');
   row(S.navig, 'languages', (navigator.languages||[]).join(','),
-      (navigator.languages && navigator.languages.length) ? 'pass' : 'warn');
-
-  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      (navigator.languages && navigator.languages.length) ? 'pass' : 'fail');
+  const conn = navigator.connection;
   if (conn) {
     row(S.navig, 'connection.type', conn.type || '(none)',
-        conn.type ? 'pass' : 'warn');
+        conn.type ? 'pass' : 'skip');
     row(S.navig, 'connection.effectiveType', conn.effectiveType || '?',
-        /^(slow-2g|2g|3g|4g)$/.test(conn.effectiveType||'') ? 'pass' : 'warn');
-    row(S.navig, 'connection.saveData', conn.saveData,
-        conn.saveData ? 'pass' : 'warn', 'mobile users often saveData');
-  } else {
-    row(S.navig, 'navigator.connection', 'absent', 'warn');
+        /^(slow-2g|2g|3g|4g)$/.test(conn.effectiveType||'') ? 'pass' : 'fail');
   }
-
-  // The script's on() / In() detects a real plugin list
   row(S.navig, 'navigator.cookieEnabled', navigator.cookieEnabled,
       navigator.cookieEnabled ? 'pass' : 'fail');
-  row(S.navig, "'onLine'", navigator.onLine, navigator.onLine ? 'pass' : 'warn');
-  row(S.navig, "'vibrate'", ('vibrate' in navigator),
-      ('vibrate' in navigator) ? 'pass' : 'fail', 'mobile-only API');
-  row(S.navig, "'getGamepads'", ('getGamepads' in navigator),
-      ('getGamepads' in navigator) ? 'warn' : 'pass');
 })();
 
-/* ======================= 5. Plugins / MIME ======================= */
+/* ======================= 5. Plugins ======================= */
 (() => {
   const plugins = navigator.plugins;
-  const isArr = plugins instanceof PluginArray;
   const n = plugins ? plugins.length : 0;
-  row(S.plugins, 'navigator.plugins instanceof PluginArray', isArr, isArr ? 'warn' : 'pass');
   row(S.plugins, 'navigator.plugins.length', n,
-      (n === 0 || n === 5) ? 'pass' : 'warn',
-      'headless has 0; desktop Chrome ~5; mobile ~0–2');
-  row(S.plugins, 'navigator.mimeTypes.length', navigator.mimeTypes ? navigator.mimeTypes.length : 0,
-      (navigator.mimeTypes && navigator.mimeTypes.length > 0) ? 'pass' : 'warn');
-
-  // The code iterates and checks each entry is an instanceof Plugin with .name
-  let names = [];
-  try { for (const p of navigator.plugins) names.push(p.name); } catch(e){}
-  row(S.plugins, 'plugin names', names.join(' | ') || '(none)',
-      names.length ? 'pass' : 'warn');
+      (n >= 0 && n <= 2) ? 'pass' : 'fail',
+      'mobile Chrome has 0–2 plugins');
+  row(S.plugins, 'navigator.mimeTypes.length',
+      navigator.mimeTypes ? navigator.mimeTypes.length : 0,
+      (navigator.mimeTypes && navigator.mimeTypes.length <= 2) ? 'pass' : 'fail');
 })();
 
 /* ======================= 6. WebGL ======================= */
 (() => {
-  let vendor = 'n/a', renderer = 'n/a', vendorUnmasked = 'n/a', rendererUnmasked = 'n/a';
+  let vendorUnmasked = 'n/a', rendererUnmasked = 'n/a';
   try {
     const c = document.createElement('canvas');
     const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
     if (gl) {
-      vendor   = gl.getParameter(gl.VENDOR)   || 'n/a';
-      renderer = gl.getParameter(gl.RENDERER) || 'n/a';
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
       if (dbg) {
         vendorUnmasked   = gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)   || 'n/a';
@@ -262,249 +209,147 @@ const S = {
     }
   } catch(e){}
 
-  row(S.webgl, 'WEBGL VENDOR', vendor, 'warn');
-  row(S.webgl, 'WEBGL RENDERER', renderer, 'warn');
-  row(S.webgl, 'UNMASKED_VENDOR_WEBGL', vendorUnmasked,
-      /qualcomm|arm|apple|imagination|adreno|mali|powervr/i.test(vendorUnmasked) ? 'pass' : 'fail');
-  row(S.webgl, 'UNMASKED_RENDERER_WEBGL', rendererUnmasked,
-      /adreno|mali|powervr|apple gpu|apple a\d/i.test(rendererUnmasked) ? 'pass' : 'fail');
+  // mobile GPU families
+  const mobileGPU = /adreno|mali|powervr|apple gpu|apple a\d|imagination/i.test(rendererUnmasked + ' ' + vendorUnmasked);
+  const vmGPU     = /swiftshader|llvmpipe|mesa|vmware|virtualbox|software/i.test(rendererUnmasked);
 
-  // The code flags these emulator/VM renderers explicitly
-  const vm = /swiftshader|llvmpipe|mesa|vmware|virtualbox|software|google inc/i.test(rendererUnmasked + ' ' + renderer);
-  row(S.webgl, 'emulator/VM renderer', vm ? 'YES' : 'no',
-      vm ? 'fail' : 'pass');
+  row(S.webgl, 'UNMASKED_VENDOR_WEBGL', vendorUnmasked,
+      mobileGPU ? 'pass' : 'fail');
+  row(S.webgl, 'UNMASKED_RENDERER_WEBGL', rendererUnmasked,
+      mobileGPU ? 'pass' : 'fail');
+  row(S.webgl, 'emulator/VM renderer', vmGPU ? 'YES' : 'no',
+      vmGPU ? 'fail' : 'pass');
 })();
 
 /* ======================= 7. Canvas ======================= */
 (() => {
-  // The script renders text+gradient and hashes getImageData
-  let hash = 0, data = null;
+  let hash = 0, worked = false;
   try {
     const c = document.createElement('canvas'); c.width = 200; c.height = 40;
     const ctx = c.getContext('2d');
     ctx.textBaseline = 'top';
     ctx.font = '14px Arial';
-    ctx.fillStyle = '#f60';
-    ctx.fillRect(0, 0, 200, 40);
-    ctx.fillStyle = '#069';
-    ctx.fillText('fingerprint, canvas! 🎨', 2, 4);
-    ctx.fillStyle = 'rgba(102,204,0,0.7)';
-    ctx.fillText('fingerprint, canvas! 🎨', 4, 6);
-    data = ctx.getImageData(0, 0, 200, 40).data;
-    for (let i = 0; i < data.length; i += 4) hash = (hash * 31 + data[i] + data[i+1]*7 + data[i+2]*13) | 0;
-  } catch(e) {}
-  const ok = data && hash !== 0;
-  row(S.canvas, 'canvas hash', ok ? (hash >>> 0).toString(16) : 'blocked',
-      ok ? 'pass' : 'fail', 'blocked canvas => headless/privacy');
-  row(S.canvas, 'getImageData worked', !!ok, ok ? 'pass' : 'fail');
-
-  // color-gamut tests the script uses (ln())
-  const mm = window.matchMedia ? (q) => matchMedia(q).matches : () => false;
-  const p3   = mm('(color-gamut: p3)');
-  const srgb = mm('(color-gamut: srgb)');
-  const rec  = mm('(color-gamut: rec2020)');
-  row(S.canvas, 'color-gamut p3', p3, p3 ? 'pass' : 'warn');
-  row(S.canvas, 'color-gamut srgb', srgb, srgb ? 'pass' : 'warn');
-  row(S.canvas, 'color-gamut rec2020', rec, rec ? 'warn' : 'warn');
+    ctx.fillStyle = '#f60'; ctx.fillRect(0, 0, 200, 40);
+    ctx.fillStyle = '#069'; ctx.fillText('fingerprint', 2, 4);
+    const data = ctx.getImageData(0, 0, 200, 40).data;
+    worked = true;
+    for (let i = 0; i < data.length; i += 4)
+      hash = (hash * 31 + data[i] + data[i+1]*7 + data[i+2]*13) | 0;
+  } catch(e){}
+  row(S.canvas, 'canvas getImageData', worked, worked ? 'pass' : 'fail',
+      worked ? '' : 'blocked canvas');
 })();
 
 /* ======================= 8. Media / Audio ======================= */
 (() => {
   row(S.media, "'AudioContext'", !!(window.AudioContext || window.webkitAudioContext),
       (window.AudioContext || window.webkitAudioContext) ? 'pass' : 'fail');
-  // mobile-only media API the script checks
   row(S.media, "'MediaRecorder'", ('MediaRecorder' in window),
       ('MediaRecorder' in window) ? 'pass' : 'fail');
-  row(S.media, "'SpeechRecognition'",
-      !!(window.SpeechRecognition || window.webkitSpeechRecognition),
-      (window.SpeechRecognition || window.webkitSpeechRecognition) ? 'pass' : 'warn');
-  row(S.media, "'RTCPeerConnection'",
-      !!(window.RTCPeerConnection || window.webkitRTCPeerConnection),
-      (window.RTCPeerConnection || window.webkitRTCPeerConnection) ? 'warn' : 'fail');
   row(S.media, "'getUserMedia'",
       !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
-      (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'pass' : 'warn');
-
-  // The code sets a fake `hidden` div then queries elementFromPoint — mobile
-  // devices with touch rely on `maxTouchPoints` there, not needed here.
-})();
-
-/* ======================= 9. Battery ======================= */
-(() => {
-  if (!navigator.getBattery) { row(S.battery, 'getBattery', 'absent', 'warn'); return; }
-  navigator.getBattery().then(b => {
-    row(S.battery, 'battery.level', b.level,
-        b.level < 1 ? 'pass' : 'warn', 'mobile users often <100%');
-    row(S.battery, 'battery.charging', b.charging,
-        !b.charging ? 'pass' : 'warn', 'unplugged = normal phone');
-    row(S.battery, 'chargingTime', b.chargingTime, 'warn');
-    row(S.battery, 'dischargingTime', b.dischargingTime, 'warn');
-  }).catch(()=>{});
-})();
-
-/* ======================= 10. Hidden iframe test (IntersectionObserver) ======================= */
-(() => {
-  // exactly what t() in the third block does
-  const host = document.createElement('div');
-  host.id = '__probe__';
-  host.style.position = 'absolute';
-  host.style.left = '-9999px';
-  host.style.top = '-9999px';
-  host.style.width = '1px';
-  host.style.height = '1px';
-  host.style.background = '#16262'; // invalid on purpose, like the original
-  document.documentElement.appendChild(host);
-
-  try {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach(en => {
-        row(S.hidden, 'IntersectionObserver isIntersecting', en.isIntersecting,
-            en.isIntersecting ? 'pass' : 'fail',
-            en.isIntersecting ? 'element paints' : 'headless / hidden');
-        io.disconnect();
-        host.remove();
-      });
-    });
-    io.observe(host);
-  } catch(e) {
-    row(S.hidden, 'IntersectionObserver', 'error: '+e.message, 'warn');
-    host.remove();
-  }
-})();
-
-/* ======================= 11. Desktop-only / mobile-only API list ======================= */
-(() => {
-  // These are exactly what the ROT tables encode in `e()` and the
-  // `fnsre...` checks. Chrome desktop exposes many; mobile exposes a
-  // different set.
-  const checks = {
-    // desktop-ish APIs -> fail
-    'showOpenFilePicker' : () => ('showOpenFilePicker' in window),
-    'SerialPort'         : () => ('SerialPort' in window),
-    'HID'                : () => ('HID' in navigator),
-    'USB'                : () => ('USB' in navigator),
-    'Bluetooth'          : () => ('bluetooth' in navigator),
-    'Keyboard'           : () => ('keyboard' in navigator),
-    'Presentation'       : () => ('PresentationRequest' in window),
-    'FileSystemObserver' : () => ('FileSystemObserver' in window),
-    'SharedWorker'       : () => ('SharedWorker' in window),
-    // mobile-ish APIs -> pass
-    'vibrate'            : () => ('vibrate' in navigator),
-    'ontouchstart'       : () => ('ontouchstart' in window),
-    'DevicePosture'      : () => ('devicePosture' in navigator),
-    'ContactsManager'    : () => ('contacts' in navigator),
-    'PaymentManager'     : () => ('paymentManager' in navigator),
-    'AudioContext'       : () => (!!(window.AudioContext||window.webkitAudioContext)),
-  };
-  for (const [k, fn] of Object.entries(checks)) {
-    let r; try { r = fn(); } catch(e) { r = false; }
-    const isMobileAPI = ['vibrate','ontouchstart','DevicePosture','ContactsManager','PaymentManager','AudioContext'].includes(k);
-    row(S.apis, k, r,
-        isMobileAPI ? (r ? 'pass' : 'fail') : (r ? 'fail' : 'pass'));
-  }
-
-  // Chrome object (window.chrome) — the script checks Object.keys(window).indexOf('chrome')
-  row(S.apis, "'chrome' in window", ('chrome' in window),
-      ('chrome' in window) ? 'warn' : 'pass', 'Edge/Chrome desktop');
-
-  // matchMedia hover / pointer — phones are coarse+none
+      (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'pass' : 'fail');
   if (window.matchMedia) {
-    const hover = matchMedia('(hover: hover)').matches;
-    const anyHover = matchMedia('(any-hover: hover)').matches;
-    const coarse = matchMedia('(pointer: coarse)').matches;
-    const fine   = matchMedia('(pointer: fine)').matches;
-    row(S.apis, '(hover: hover)', hover, hover ? 'fail' : 'pass');
-    row(S.apis, '(any-hover: hover)', anyHover, anyHover ? 'fail' : 'pass');
-    row(S.apis, '(pointer: coarse)', coarse, coarse ? 'pass' : 'fail');
-    row(S.apis, '(pointer: fine)', fine, fine ? 'fail' : 'pass');
+    row(S.media, '(pointer: coarse)', matchMedia('(pointer: coarse)').matches,
+        matchMedia('(pointer: coarse)').matches ? 'pass' : 'fail');
+    row(S.media, '(hover: none)', matchMedia('(hover: none)').matches,
+        matchMedia('(hover: none)').matches ? 'pass' : 'fail');
   }
 })();
 
-/* ======================= 12. GPU / hardware heuristics ======================= */
+/* ======================= 9. Desktop-only APIs that MUST be absent ======================= */
+/*  These are the ones that genuinely never exist on mobile Chrome/Safari.
+    Emulated mobile Chrome DOES expose some desktop-only APIs (showOpenFilePicker,
+    SerialPort, etc.) because it is still desktop Chrome — those are inconclusive,
+    not red, so we skip them rather than flag them.                                */
 (() => {
-  // The script's Zn()/rr() maps renderer strings to a gpu vendor score.
-  let r = '';
-  try {
-    const c = document.createElement('canvas');
-    const gl = c.getContext('webgl');
-    if (gl) {
-      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-      if (dbg) r = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '';
-    }
-  } catch(e){}
-  const knownMobile = /adreno|mali|powervr|apple gpu|apple a\d+/i.test(r);
-  row(S.gpu, 'renderer', r || '(none)',
-      knownMobile ? 'pass' : (r ? 'fail' : 'warn'));
-
-  // System memory hint
-  row(S.gpu, 'navigator.deviceMemory', navigator.deviceMemory || 'undefined',
-      (navigator.deviceMemory && navigator.deviceMemory <= 8) ? 'pass' : 'warn');
-
-  // The script marks suspicious if navigator.userAgentData exists but mobile=false
-  if (navigator.userAgentData) {
-    row(S.gpu, 'userAgentData.mobile', navigator.userAgentData.mobile,
-        navigator.userAgentData.mobile ? 'pass' : 'fail');
+  const definitelyDesktopOnly = {
+    'showOpenFilePicker'  : () => ('showOpenFilePicker' in window),
+    'showDirectoryPicker' : () => ('showDirectoryPicker' in window),
+    'SerialPort'          : () => ('SerialPort' in window),
+    'HID'                 : () => ('HID' in navigator),
+    'USB'                 : () => ('USB' in navigator),
+    'Keyboard'            : () => ('keyboard' in navigator),
+    'PresentationRequest' : () => ('PresentationRequest' in window),
+    'FileSystemObserver'  : () => ('FileSystemObserver' in window),
+    'SharedWorker'        : () => ('SharedWorker' in window),
+    'PaymentManager'      : () => ('paymentManager' in navigator),
+  };
+  for (const [k, fn] of Object.entries(definitelyDesktopOnly)) {
+    let r; try { r = fn(); } catch(e) { r = false; }
+    row(S.apis, k, r, r ? 'fail' : 'pass',
+        r ? 'present — desktop-only API leaked into this context' : 'absent (normal)');
   }
 })();
 
-/* ======================= 13. Bot / emulator heuristics ======================= */
+/* ======================= 10. Mobile-only APIs that MUST be present ======================= */
 (() => {
-  // PhantomJS stack test from J()/W(): throw inside a call and inspect stack
+  const mobileAPIs = {
+    'navigator.vibrate'        : () => ('vibrate' in navigator),
+    'ontouchstart'             : () => ('ontouchstart' in window),
+    'DeviceMotionEvent'        : () => ('DeviceMotionEvent' in window),
+    'DeviceOrientationEvent'   : () => ('DeviceOrientationEvent' in window),
+    'navigator.maxTouchPoints' : () => (navigator.maxTouchPoints > 0),
+  };
+  for (const [k, fn] of Object.entries(mobileAPIs)) {
+    let r; try { r = fn(); } catch(e) { r = false; }
+    row(S.mobileOnly, k, r, r ? 'pass' : 'fail',
+        r ? 'mobile API present' : 'missing — desktop signal');
+  }
+})();
+
+/* ======================= 11. Bot / emulator heuristics ======================= */
+(() => {
   let phantom = false;
   try { window.__nonexistent_fn__(); } catch(e) {
     phantom = /phantom/i.test(e && e.stack || '');
   }
   row(S.bot, 'PhantomJS in stack', phantom, phantom ? 'fail' : 'pass');
-
-  // webdriver / automation hints
-  const wd = navigator.webdriver === true;
   row(S.bot, 'navigator.webdriver', navigator.webdriver,
-      wd ? 'fail' : 'pass', 'true => automated');
-
-  // headless user-agent hints
+      navigator.webdriver === true ? 'fail' : 'pass');
   const headless = /headless|phantom|slimer|electron|node|jsdom/i.test(navigator.userAgent||'');
-  row(S.bot, 'UA contains headless/automation token', headless,
-      headless ? 'fail' : 'pass');
-
-  // missing chrome object in Chrome UA is a classic spoof flag
+  row(S.bot, 'UA contains headless token', headless, headless ? 'fail' : 'pass');
   const chromeUA = /chrome\//i.test(navigator.userAgent||'');
-  row(S.bot, 'Chrome UA but no window.chrome', chromeUA && !('chrome' in window),
+  row(S.bot, 'Chrome UA but no window.chrome',
+      chromeUA && !('chrome' in window),
       chromeUA && !('chrome' in window) ? 'fail' : 'pass');
+})();
 
-  // languages empty -> often emulated
-  row(S.bot, 'languages.length > 0', (navigator.languages||[]).length > 0,
-      (navigator.languages||[]).length > 0 ? 'pass' : 'fail');
-
-  // permissions API inconsistency (desktop headless lies)
-  if (navigator.permissions && navigator.permissions.query) {
-    navigator.permissions.query({name:'notifications'}).then(p => {
-      row(S.bot, 'permissions.notifications.state', p.state,
-          /granted|prompt|denied/.test(p.state) ? 'pass' : 'warn');
-    }).catch(()=>{});
-  }
-
-  // OffscreenCanvas is present on both, but the rendering context API is
-  // one of the script's checks (dr table "chrome-134-OffscreenCanvas...")
+/* ======================= 12. Hidden-iframe render test ======================= */
+/*  The original code inserts a VISIBLE (0px but not off-screen) div and waits
+    for IntersectionObserver to report isIntersecting === true. Off-screen or
+    display:none elements won't fire — so we place it in the flow.                */
+(() => {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;opacity:0.01;pointer-events:none;';
+  document.documentElement.appendChild(host);
   try {
-    row(S.bot, 'OffscreenCanvasRenderingContext2D',
-        'getContextAttributes' in (window.OffscreenCanvasRenderingContext2D||{}).prototype,
-        'warn');
-  } catch(e){}
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(en => {
+        row(S.hidden, 'IntersectionObserver isIntersecting', en.isIntersecting,
+            en.isIntersecting ? 'pass' : 'fail',
+            en.isIntersecting ? 'element paints' : 'no paint — headless/hidden');
+        io.disconnect(); host.remove();
+      });
+    });
+    io.observe(host);
+  } catch(e) {
+    row(S.hidden, 'IntersectionObserver', 'error: '+e.message, 'fail');
+    host.remove();
+  }
 })();
 
 /* ======================= Final score ======================= */
 setTimeout(() => {
-  const total = PASS + FAIL + WARN;
+  const total = PASS + FAIL;
   const pct = total ? Math.round(100 * PASS / total) : 0;
-  scoreEl.className = 'score ' + (pct >= 60 ? 'mobile' : (FAIL > PASS ? 'desktop' : 'mixed'));
+  scoreEl.className = 'score ' + (FAIL === 0 ? 'mobile' : 'desktop');
   scoreEl.innerHTML = `Mobile-consistent signals: <b>${PASS}</b> | ` +
-                      `Desktop-consistent: <b>${FAIL}</b> | ` +
-                      `Unknown: <b>${WARN}</b><br>` +
+                      `Desktop leaks: <b>${FAIL}</b><br>` +
                       `Mobile score: <b>${pct}%</b> — ` +
-                      (pct >= 60 ? '<span class="pass">looks like a mobile device</span>'
-                                 : (FAIL > PASS ? '<span class="fail">looks like desktop / spoofed</span>'
-                                                : '<span class="warn">inconclusive</span>'));
-}, 250);
+                      (FAIL === 0 ? '<span class="pass">all signals mobile</span>'
+                                  : `<span class="fail">${FAIL} desktop leak(s) detected</span>`);
+}, 400);
 </script>
 </body>
 </html>

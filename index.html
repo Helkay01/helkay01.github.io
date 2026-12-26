@@ -1,190 +1,1101 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Advanced Spoof Detection</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#ffffff">
+<title>Video Downloader - Download Videos & Audio</title>
 
 <style>
+:root {
+  --primary: #e53935;
+  --primary-dark: #c62828;
+  --text: #202124;
+  --muted: #747982;
+  --border: #e6e7eb;
+  --background: #f7f8fa;
+  --white: #ffffff;
+  --green: #16a36a;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
 body {
-    background:#0b0d12;
-    color:#e6e6e6;
-    font-family:system-ui, sans-serif;
-    margin:0;
-    padding:20px;
+  font-family: Arial, Helvetica, sans-serif;
+  color: var(--text);
+  background: var(--background);
+  min-height: 100vh;
 }
-h1 { text-align:center; }
-.grid {
-    display:grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap:15px;
-    margin-top:20px;
+
+header {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
 }
-.card {
-    background:#141826;
-    border-radius:10px;
-    padding:12px;
-    font-size:13px;
-    box-shadow:0 0 0 1px #2a3042;
+
+.nav {
+  max-width: 1100px;
+  margin: auto;
+  padding: 17px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
-.card h2 {
-    margin:0 0 8px 0;
-    border-bottom:1px solid #2a3042;
-    padding-bottom:6px;
+
+.logo {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -1px;
 }
-.row {
-    display:flex;
-    justify-content:space-between;
-    border-bottom:1px dashed #2a3042;
-    padding:4px 0;
+
+.logo span {
+  color: var(--primary);
 }
-.row:last-child { border-bottom:none; }
-.good { color:#6bff95; }
-.bad { color:#ff5f5f; font-weight:bold; }
-small { color:#aaa; line-height:1.4; display:block; }
+
+.nav-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.hero {
+  padding: 65px 18px 45px;
+  text-align: center;
+  background: var(--white);
+}
+
+.hero h1 {
+  font-size: clamp(27px, 5vw, 40px);
+  margin-bottom: 13px;
+  letter-spacing: -1.2px;
+}
+
+.hero p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.7;
+  max-width: 570px;
+  margin: auto;
+}
+
+.downloader {
+  max-width: 760px;
+  margin: 30px auto 0;
+}
+
+.input-wrap {
+  display: flex;
+  align-items: center;
+  background: var(--white);
+  border: 2px solid var(--primary);
+  border-radius: 9px;
+  padding: 6px;
+  gap: 5px;
+  box-shadow: 0 5px 22px rgba(0,0,0,.05);
+}
+
+.input-wrap input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  padding: 14px 12px;
+  font-size: 15px;
+  background: transparent;
+  color: var(--text);
+}
+
+.paste-btn {
+  border: none;
+  background: #f1f2f4;
+  padding: 12px 15px;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.main-btn {
+  background: var(--primary);
+  color: white;
+  border: none;
+  padding: 14px 24px;
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: .2s;
+}
+
+.main-btn:hover {
+  background: var(--primary-dark);
+}
+
+.main-btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.status {
+  margin-top: 15px;
+  font-size: 13px;
+  color: var(--muted);
+  min-height: 18px;
+}
+
+.status.error {
+  color: #d32f2f;
+}
+
+.status.success {
+  color: var(--green);
+}
+
+.container {
+  max-width: 850px;
+  padding: 35px 18px;
+  margin: auto;
+}
+
+.result {
+  display: none;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 22px;
+  margin-bottom: 30px;
+}
+
+.result.show {
+  display: block;
+}
+
+.result h2 {
+  font-size: 19px;
+  margin-bottom: 17px;
+}
+
+.preview {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 18px;
+  align-items: center;
+}
+
+.preview video {
+  width: 100%;
+  max-height: 140px;
+  background: #111;
+  border-radius: 7px;
+}
+
+.metadata h3 {
+  font-size: 15px;
+  margin-bottom: 9px;
+  overflow-wrap: anywhere;
+}
+
+.metadata p {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+
+.options {
+  margin-top: 25px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+
+.options h3 {
+  font-size: 16px;
+  margin-bottom: 15px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+}
+
+.field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.field select {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: white;
+  font-size: 14px;
+  outline-color: var(--primary);
+}
+
+.download-btn {
+  width: 100%;
+  margin-top: 18px;
+  padding: 15px;
+  border: none;
+  border-radius: 7px;
+  background: var(--green);
+  color: white;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.download-btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.progress-wrap {
+  display: none;
+  margin-top: 18px;
+}
+
+.progress-track {
+  height: 8px;
+  background: #eceef0;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  width: 0%;
+  height: 100%;
+  background: var(--green);
+  transition: width .2s;
+}
+
+.progress-text {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.notice {
+  background: #fff8e8;
+  color: #75551b;
+  padding: 13px;
+  font-size: 12px;
+  line-height: 1.6;
+  border-radius: 6px;
+  margin-top: 18px;
+}
+
+.section-title {
+  text-align: center;
+  margin: 30px 0;
+}
+
+.section-title h2 {
+  font-size: 24px;
+  margin-bottom: 10px;
+}
+
+.section-title p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+}
+
+.feature {
+  background: white;
+  border: 1px solid var(--border);
+  padding: 23px 17px;
+  border-radius: 9px;
+}
+
+.feature-icon {
+  font-size: 25px;
+  margin-bottom: 13px;
+}
+
+.feature h3 {
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+
+.feature p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.steps {
+  margin-top: 45px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 25px;
+}
+
+.steps h2 {
+  margin-bottom: 20px;
+  font-size: 20px;
+}
+
+.step {
+  display: flex;
+  gap: 14px;
+  margin: 17px 0;
+  align-items: flex-start;
+}
+
+.step-number {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #fff0ef;
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+
+.step p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+footer {
+  background: white;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  padding: 27px 15px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+footer a {
+  color: var(--primary);
+  text-decoration: none;
+  margin: 0 7px;
+}
+
+@media(max-width:600px) {
+  .hero {
+    padding-top: 45px;
+  }
+
+  .input-wrap {
+    flex-wrap: wrap;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    gap: 9px;
+  }
+
+  .input-wrap input {
+    flex-basis: 100%;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 15px;
+  }
+
+  .paste-btn {
+    flex: 1;
+  }
+
+  .main-btn {
+    flex: 1;
+  }
+
+  .preview {
+    grid-template-columns: 1fr;
+  }
+
+  .preview video {
+    max-height: 220px;
+  }
+
+  .fields {
+    grid-template-columns: 1fr;
+  }
+
+  .features {
+    grid-template-columns: 1fr;
+  }
+
+  .result {
+    padding: 16px;
+  }
+
+  .nav-label {
+    font-size: 11px;
+  }
+}
 </style>
 </head>
 
 <body>
-<h1>Advanced Navigator & API Spoof Detection</h1>
-<small>Red = mismatch vs Main environment</small>
 
-<div class="grid" id="grid"></div>
+<header>
+  <div class="nav">
+    <div class="logo">Video<span>Mate</span></div>
+    <div class="nav-label">Free Media Downloader</div>
+  </div>
+</header>
+
+<section class="hero">
+  <h1>Video Downloader</h1>
+  <p>
+    Download media you own or have permission to download.
+    Enter a direct media URL to preview available content.
+  </p>
+
+  <div class="downloader">
+    <div class="input-wrap">
+      <input
+        type="url"
+        id="videoUrl"
+        placeholder="Paste video or audio URL here..."
+        autocomplete="url"
+        aria-label="Media URL"
+      >
+
+      <button class="paste-btn" id="pasteBtn">
+        Paste
+      </button>
+
+      <button class="main-btn" id="fetchBtn">
+        Start
+      </button>
+    </div>
+
+    <div class="status" id="status" role="status" aria-live="polite">
+      Supports direct media URLs such as MP4, WebM and MP3.
+    </div>
+  </div>
+</section>
+
+<main class="container">
+
+  <section class="result" id="result">
+
+    <h2>Media information</h2>
+
+    <div class="preview">
+
+      <video
+        id="preview"
+        controls
+        preload="metadata"
+        playsinline
+      ></video>
+
+      <div class="metadata">
+        <h3 id="mediaTitle">Media preview</h3>
+        <p id="mediaType">Type: Detecting...</p>
+        <p id="mediaDuration">Duration: Detecting...</p>
+        <p id="mediaSize">File size: Not available</p>
+      </div>
+
+    </div>
+
+    <div class="options">
+
+      <h3>Download options</h3>
+
+      <div class="fields">
+
+        <div class="field">
+          <label for="format">Format</label>
+          <select id="format">
+            <option value="original">Original format</option>
+            <option value="mp4">MP4 video</option>
+            <option value="mp3">MP3 audio</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="quality">Quality</label>
+          <select id="quality">
+            <option value="original">Original quality</option>
+          </select>
+        </div>
+
+      </div>
+
+      <button class="download-btn" id="downloadBtn">
+        Download media
+      </button>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-track">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="progress-text" id="progressText">
+          Preparing download...
+        </div>
+      </div>
+
+      <div class="notice">
+        This application does not convert video or audio codecs.
+        MP4 and MP3 selections are enabled only when the source
+        already provides the corresponding format. No YouTube
+        stream extraction or access restriction bypass is performed.
+      </div>
+
+    </div>
+  </section>
+
+  <div class="section-title">
+    <h2>Why use VideoMate?</h2>
+    <p>A simple interface for downloading authorized media.</p>
+  </div>
+
+  <section class="features">
+
+    <div class="feature">
+      <div class="feature-icon">⚡</div>
+      <h3>Simple and fast</h3>
+      <p>Paste a direct media URL and preview supported content.</p>
+    </div>
+
+    <div class="feature">
+      <div class="feature-icon">📱</div>
+      <h3>Mobile friendly</h3>
+      <p>Designed to work on smartphones, tablets and computers.</p>
+    </div>
+
+    <div class="feature">
+      <div class="feature-icon">🔒</div>
+      <h3>Privacy focused</h3>
+      <p>No account registration or URL history storage.</p>
+    </div>
+
+  </section>
+
+  <section class="steps">
+    <h2>How to download</h2>
+
+    <div class="step">
+      <div class="step-number">1</div>
+      <p>Copy the URL of a direct media file that you own or are authorized to download.</p>
+    </div>
+
+    <div class="step">
+      <div class="step-number">2</div>
+      <p>Paste the URL into the downloader input box and click Start.</p>
+    </div>
+
+    <div class="step">
+      <div class="step-number">3</div>
+      <p>Preview the media and select a compatible download format.</p>
+    </div>
+
+    <div class="step">
+      <div class="step-number">4</div>
+      <p>Click Download media to save the file to your device.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div>
+    VideoMate - Media Downloader
+  </div>
+
+  <p>
+    Download only content you own or are authorized to use.
+  </p>
+
+
+
+  <p>© <span id="year"></span> VideoMate. All rights reserved.</p>
+</footer>
 
 <script>
-/* ---------- helpers ---------- */
-function canvasFP() {
-    const c = document.createElement("canvas");
-    c.width = 300; c.height = 80;
-    const x = c.getContext("2d");
-    x.font="16px Arial";
-    x.fillStyle="#f60";
-    x.fillRect(0,0,300,80);
-    x.fillStyle="#069";
-    x.fillText("Canvas FP 🧬", 10, 40);
-    return c.toDataURL();
-}
+(() => {
+  "use strict";
 
-function webglInfo() {
-    const c = document.createElement("canvas");
-    const gl = c.getContext("webgl");
-    if (!gl) return { vendor: "none", renderer: "none" };
+  const $ = id => document.getElementById(id);
 
-    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
-    return dbg ? {
-        vendor: gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL),
-        renderer: gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
-    } : {
-        vendor: "masked",
-        renderer: "masked"
-    };
-}
+  const input = $("videoUrl");
+  const fetchBtn = $("fetchBtn");
+  const pasteBtn = $("pasteBtn");
+  const downloadBtn = $("downloadBtn");
+  const status = $("status");
+  const result = $("result");
+  const preview = $("preview");
+  const format = $("format");
+  const quality = $("quality");
 
-async function collectUAData() {
-    const uad = navigator.userAgentData;
-    if (!uad) return { status: "userAgentData not supported" };
+  let currentUrl = "";
+  let currentMime = "";
+  let currentBlob = null;
+  let currentFilename = "download";
+  let objectUrl = null;
+  let probe = null;
+  let downloadController = null;
 
-    let hi = {};
+  $("year").textContent = new Date().getFullYear();
+
+  function setStatus(message, type = "") {
+    status.textContent = message;
+    status.className = "status " + type;
+  }
+
+  function validUrl(value) {
     try {
-        hi = await uad.getHighEntropyValues([
-            "architecture","bitness","model","platform",
-            "platformVersion","uaFullVersion","fullVersionList","wow64"
-        ]);
-    } catch {}
+      const url = new URL(value);
 
-    const norm = v => v ?? "—";
+      if (!["http:", "https:"].includes(url.protocol)) {
+        return false;
+      }
 
-    return {
-        mobile: norm(uad.mobile),
-        brands: (uad.brands || []).map(b=>`${b.brand} ${b.version}`).join(", ") || "—",
-        architecture: norm(hi.architecture),
-        bitness: norm(hi.bitness),
-        model: norm(hi.model),
-        platform: norm(hi.platform),
-        platformVersion: norm(hi.platformVersion),
-        uaFullVersion: norm(hi.uaFullVersion),
-        fullVersionList: Array.isArray(hi.fullVersionList)
-            ? hi.fullVersionList.map(b=>`${b.brand} ${b.version}`).join(", ")
-            : "—",
-        wow64: norm(hi.wow64)
+      if (url.username || url.password) {
+        return false;
+      }
+
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function cleanFilename(url) {
+    try {
+      const pathname = new URL(url).pathname;
+      const name = pathname.split("/").pop();
+
+      return decodeURIComponent(name || "media-download")
+        .replace(/[\\/:*?"<>|]/g, "_")
+        .slice(0, 150);
+    } catch {
+      return "media-download";
+    }
+  }
+
+  function getExtension(mime, url) {
+    const types = {
+      "video/mp4": "mp4",
+      "video/webm": "webm",
+      "video/ogg": "ogv",
+      "audio/mpeg": "mp3",
+      "audio/mp3": "mp3",
+      "audio/mp4": "m4a",
+      "audio/aac": "aac",
+      "audio/ogg": "ogg",
+      "audio/wav": "wav"
     };
-}
 
-/* ---------- MAIN ---------- */
-async function collectMain() {
-    const gl = webglInfo();
-    return {
-        env: "Main",
-        ua: navigator.userAgent,
-        platform: navigator.platform,
-        languages: navigator.languages?.join(","),
-        mem: navigator.deviceMemory ?? "undef",
-        cores: navigator.hardwareConcurrency,
-        touch: navigator.maxTouchPoints,
-        webdriver: navigator.webdriver,
-        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        uaData: await collectUAData(),
-        canvas: canvasFP(),
-        webgl_vendor: gl.vendor,
-        webgl_renderer: gl.renderer
-    };
-}
+    if (types[mime]) return types[mime];
 
-/* ---------- WORKER ---------- */
-const worker = new Worker("worker.js");
-const workerData = new Promise(r => worker.onmessage = e => r(e.data));
-worker.postMessage({});
+    const filename = cleanFilename(url);
+    const match = filename.match(/\.([a-z0-9]{2,5})$/i);
 
-/* ---------- SERVICE WORKER ---------- */
-async function collectSW() {
-    if (!("serviceWorker" in navigator)) return null;
-    await navigator.serviceWorker.register("sw.js");
-    await navigator.serviceWorker.ready;
+    return match ? match[1].toLowerCase() : "media";
+  }
 
-    return new Promise(r => {
-        navigator.serviceWorker.addEventListener("message", e => r(e.data), { once:true });
-        navigator.serviceWorker.controller?.postMessage({});
+  function releaseResources() {
+    if (probe) {
+      probe.pause();
+      probe.removeAttribute("src");
+      probe.load();
+      probe = null;
+    }
+
+    preview.pause();
+    preview.removeAttribute("src");
+    preview.load();
+
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+    }
+
+    currentBlob = null;
+  }
+
+  function resetProgress() {
+    $("progressWrap").style.display = "none";
+    $("progressBar").style.width = "0%";
+    $("progressText").textContent = "";
+  }
+
+  function setProgress(value, message) {
+    $("progressWrap").style.display = "block";
+    $("progressBar").style.width =
+      Math.max(0, Math.min(100, value)) + "%";
+
+    $("progressText").textContent = message;
+  }
+
+  function updateFormats() {
+    const isVideo = currentMime.startsWith("video/");
+    const isAudio = currentMime.startsWith("audio/");
+
+    format.innerHTML = "";
+
+    const options = [
+      { value: "original", text: "Original format" }
+    ];
+
+    if (currentMime === "video/mp4") {
+      options.push({ value: "mp4", text: "MP4 video" });
+    }
+
+    if (currentMime === "audio/mpeg" ||
+        currentMime === "audio/mp3") {
+      options.push({ value: "mp3", text: "MP3 audio" });
+    }
+
+    options.forEach(item => {
+      const option = document.createElement("option");
+      option.value = item.value;
+      option.textContent = item.text;
+      format.appendChild(option);
     });
-}
 
-/* ---------- RENDER ---------- */
-function render(envs) {
-    const grid = document.getElementById("grid");
-    const base = envs[0];
+    quality.innerHTML = "";
 
-    envs.forEach(env => {
-        const card = document.createElement("div");
-        card.className="card";
-        card.innerHTML=`<h2>${env.env}</h2>`;
+    const q = document.createElement("option");
+    q.value = "original";
+    q.textContent = "Original quality";
+    quality.appendChild(q);
 
-        Object.keys(base).filter(k=>k!=="env").forEach(k=>{
-            const same = JSON.stringify(env[k]) === JSON.stringify(base[k]);
-            card.innerHTML += `
-                <div class="row">
-                    <span>${k}</span>
-                    <span class="${same?"good":"bad"}">
-                        ${typeof env[k]==="object"
-                            ? `<small>${
-                                Object.entries(env[k]).map(([a,b])=>`${a}: ${b}`).join("<br>")
-                              }</small>`
-                            : env[k]}
-                    </span>
-                </div>`;
+    if (isVideo || isAudio) {
+      quality.disabled = false;
+    }
+  }
+
+  async function getFileSize(url) {
+    try {
+      const response = await fetch(url, {
+        method: "HEAD"
+      });
+
+      if (!response.ok) return "Not available";
+
+      const size = Number(
+        response.headers.get("content-length")
+      );
+
+      if (!size) return "Not available";
+
+      return (size / (1024 * 1024)).toFixed(2) + " MB";
+    } catch {
+      return "Not available";
+    }
+  }
+
+  async function loadMedia() {
+    const url = input.value.trim();
+
+    if (!url) {
+      setStatus("Please enter a media URL.", "error");
+      return;
+    }
+
+    if (!validUrl(url)) {
+      setStatus("Please enter a valid HTTP or HTTPS URL.", "error");
+      return;
+    }
+
+    releaseResources();
+    resetProgress();
+
+    currentUrl = url;
+    currentMime = "";
+
+    result.classList.remove("show");
+    fetchBtn.disabled = true;
+    downloadBtn.disabled = true;
+
+    setStatus("Checking media URL...");
+
+    probe = document.createElement("video");
+    probe.preload = "metadata";
+    probe.playsInline = true;
+
+    let finished = false;
+
+    const timeout = setTimeout(() => {
+      if (finished) return;
+
+      finished = true;
+      finishError(
+        "Unable to load media. Check the URL and server permissions."
+      );
+    }, 20000);
+
+    function finishError(message) {
+      if (finished) return;
+
+      finished = true;
+      clearTimeout(timeout);
+
+      fetchBtn.disabled = false;
+      downloadBtn.disabled = true;
+
+      setStatus(message, "error");
+      result.classList.remove("show");
+    }
+
+    probe.onerror = () => {
+      finishError(
+        "This URL is not a supported direct video file, or the server blocked access."
+      );
+    };
+
+    probe.onloadedmetadata = async () => {
+      if (finished) return;
+
+      finished = true;
+      clearTimeout(timeout);
+
+      const duration = probe.duration;
+      const source = probe.currentSrc || currentUrl;
+
+      // Use the source's reported MIME type when available.
+      currentMime = probe.currentSrc ? "" : "";
+
+      // A video element alone cannot reliably identify its MIME type.
+      // Infer common formats from the direct media URL.
+      const extension = getExtension("", source);
+
+      const mimeByExtension = {
+        mp4: "video/mp4",
+        webm: "video/webm",
+        ogv: "video/ogg",
+        mp3: "audio/mpeg",
+        m4a: "audio/mp4",
+        aac: "audio/aac",
+        ogg: "audio/ogg",
+        wav: "audio/wav"
+      };
+
+      currentMime = mimeByExtension[extension] || "video/unknown";
+
+      currentFilename = cleanFilename(currentUrl);
+
+      $("mediaTitle").textContent = currentFilename;
+      $("mediaType").textContent =
+        "Detected format: " + extension.toUpperCase();
+
+      $("mediaDuration").textContent =
+        "Duration: " +
+        (Number.isFinite(duration)
+          ? Math.floor(duration / 60) + ":" +
+            String(Math.floor(duration % 60)).padStart(2, "0")
+          : "Not available");
+
+      $("mediaSize").textContent = "File size: Checking...";
+
+      // Transfer preview to the visible video player.
+      preview.src = currentUrl;
+      preview.load();
+
+      result.classList.add("show");
+
+      updateFormats();
+
+      downloadBtn.disabled = false;
+      fetchBtn.disabled = false;
+
+      setStatus("Media preview loaded successfully.", "success");
+
+      $("mediaSize").textContent =
+        "File size: " + await getFileSize(currentUrl);
+    };
+
+    probe.src = url;
+    probe.load();
+  }
+
+  async function downloadMedia() {
+    if (!currentUrl) {
+      setStatus("Load a media URL first.", "error");
+      return;
+    }
+
+    const selectedFormat = format.value;
+
+    // No transcoding is performed in this HTML-only version.
+    if (selectedFormat === "mp4" && currentMime !== "video/mp4") {
+      setStatus("The source is not an MP4 video.", "error");
+      return;
+    }
+
+    if (selectedFormat === "mp3" &&
+        !["audio/mpeg", "audio/mp3"].includes(currentMime)) {
+      setStatus(
+        "MP3 conversion requires a separate audio conversion backend. This source is not already MP3.",
+        "error"
+      );
+      return;
+    }
+
+    downloadBtn.disabled = true;
+    resetProgress();
+
+    setProgress(0, "Connecting to media server...");
+
+    downloadController = new AbortController();
+
+    try {
+      const response = await fetch(currentUrl, {
+        method: "GET",
+        signal: downloadController.signal
+      });
+
+      if (!response.ok) {
+        throw new Error("Server returned HTTP " + response.status);
+      }
+
+      const contentType =
+        (response.headers.get("content-type") || "")
+        .split(";")[0].trim().toLowerCase();
+
+      if (contentType.includes("text/html") ||
+          contentType.includes("application/json")) {
+        throw new Error("The URL returned a webpage, not a media file.");
+      }
+
+      const total = Number(
+        response.headers.get("content-length")
+      );
+
+      let blob;
+
+      if (response.body && response.body.getReader) {
+        const reader = response.body.getReader();
+        const chunks = [];
+        let received = 0;
+
+        while (true) {
+          const { done, value } = await reader.read();
+
+          if (done) break;
+
+          chunks.push(value);
+          received += value.length;
+
+          if (total > 0) {
+            const percent = received / total * 100;
+
+            setProgress(
+              percent,
+              "Downloading... " + percent.toFixed(1) + "%"
+            );
+          } else {
+            setProgress(
+              0,
+              "Downloaded " +
+              (received / (1024 * 1024)).toFixed(2) +
+              " MB"
+            );
+          }
+        }
+
+        blob = new Blob(chunks, {
+          type: contentType || currentMime
         });
-        grid.appendChild(card);
-    });
-}
+      } else {
+        blob = await response.blob();
+      }
 
-/* ---------- RUN ---------- */
-(async ()=>{
-    const main = await collectMain();
-    const workerEnv = await workerData;
-    const swEnv = await collectSW();
+      if (!blob.size) {
+        throw new Error("The downloaded file is empty.");
+      }
 
-    const envs = [main, workerEnv];
-    if (swEnv) envs.push(swEnv);
+      currentBlob = blob;
 
-    render(envs);
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      let filename = currentFilename;
+
+      if (selectedFormat === "mp4") {
+        filename = filename.replace(/\.[^.]+$/, "") + ".mp4";
+      } else if (selectedFormat === "mp3") {
+        filename = filename.replace(/\.[^.]+$/, "") + ".mp3";
+      }
+
+      link.href = downloadUrl;
+      link.download = filename || "media-download";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setProgress(100, "Download completed.");
+
+      setStatus("Your authorized media download is ready.", "success");
+
+      setTimeout(() => {
+        URL.revokeObjectURL(downloadUrl);
+      }, 60000);
+
+    } catch (error) {
+      if (error.name === "AbortError") {
+        setStatus("Download cancelled.", "error");
+      } else if (error instanceof TypeError) {
+        setStatus(
+          "Download blocked by browser CORS restrictions. The media server must allow cross-origin access.",
+          "error"
+        );
+      } else {
+        setStatus(error.message || "Download failed.", "error");
+      }
+
+      $("progressText").textContent =
+        "Download unsuccessful.";
+
+    } finally {
+      downloadBtn.disabled = false;
+      downloadController = null;
+    }
+  }
+
+  fetchBtn.addEventListener("click", loadMedia);
+
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      loadMedia();
+    }
+  });
+
+  pasteBtn.addEventListener("click", async () => {
+    try {
+      input.value = await navigator.clipboard.readText();
+
+      if (input.value.trim()) {
+        setStatus("URL pasted. Click Start to continue.", "success");
+      }
+    } catch {
+      input.focus();
+      setStatus(
+        "Clipboard permission unavailable. Paste the URL manually.",
+        "error"
+      );
+    }
+  });
+
+  downloadBtn.addEventListener("click", downloadMedia);
+
+  window.addEventListener("beforeunload", releaseResources);
+
 })();
 </script>
+
 </body>
 </html>

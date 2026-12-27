@@ -1,0 +1,768 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#ffffff">
+
+<title>Download Video - VideoMate</title>
+
+<style>
+:root {
+  --primary: #e53935;
+  --primary-dark: #c62828;
+  --text: #202124;
+  --muted: #777;
+  --border: #e8e8e8;
+  --background: #f7f8fa;
+  --green: #16a36a;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--background);
+  font-family: Arial, Helvetica, sans-serif;
+  color: var(--text);
+}
+
+header {
+  background: white;
+  border-bottom: 1px solid var(--border);
+}
+
+.nav {
+  max-width: 1050px;
+  margin: auto;
+  padding: 17px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.logo span {
+  color: var(--primary);
+}
+
+.nav a {
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.container {
+  max-width: 800px;
+  margin: 40px auto;
+  padding: 0 18px;
+}
+
+.page-heading {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.page-heading h1 {
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.page-heading p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+.card h2 {
+  font-size: 18px;
+  margin-bottom: 17px;
+}
+
+.video-info {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 18px;
+}
+
+.preview {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #111;
+  border-radius: 7px;
+  object-fit: contain;
+}
+
+.info h3 {
+  font-size: 15px;
+  margin: 5px 0 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.info p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 9px;
+  overflow-wrap: anywhere;
+}
+
+.url-box {
+  background: #f5f5f5;
+  border-radius: 5px;
+  padding: 11px;
+  font-size: 12px;
+  color: #555;
+  overflow-wrap: anywhere;
+  margin-top: 15px;
+}
+
+.formats {
+  margin-top: 8px;
+}
+
+.format-tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.tab {
+  flex: 1;
+  padding: 13px;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.tab.active {
+  border-color: var(--primary);
+  background: #fff2f1;
+  color: var(--primary);
+}
+
+.field {
+  margin-bottom: 17px;
+}
+
+.field label {
+  display: block;
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 9px;
+}
+
+.field select {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.download-btn {
+  display: block;
+  width: 100%;
+  background: var(--green);
+  color: white;
+  padding: 16px;
+  border: none;
+  border-radius: 7px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+.download-btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.message {
+  font-size: 13px;
+  margin-top: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.message.error {
+  color: #d32f2f;
+}
+
+.message.success {
+  color: var(--green);
+}
+
+.progress {
+  display: none;
+  margin-top: 17px;
+}
+
+.progress-track {
+  height: 8px;
+  background: #eee;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  width: 0;
+  height: 100%;
+  background: var(--green);
+  transition: width .2s;
+}
+
+.progress-text {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.notice {
+  font-size: 12px;
+  color: #795b20;
+  background: #fff8e8;
+  border-radius: 6px;
+  padding: 13px;
+  line-height: 1.7;
+  margin-top: 17px;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 20px;
+  text-decoration: none;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+footer {
+  text-align: center;
+  padding: 28px 15px;
+  color: var(--muted);
+  font-size: 12px;
+  background: white;
+  border-top: 1px solid var(--border);
+}
+
+@media(max-width:600px) {
+  .container {
+    margin-top: 27px;
+  }
+
+  .video-info {
+    grid-template-columns: 1fr;
+  }
+
+  .preview {
+    max-height: 230px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .page-heading h1 {
+    font-size: 25px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="nav">
+    <div class="logo">Video<span>Mate</span></div>
+    <a href="index.html">New download</a>
+  </div>
+</header>
+
+<main class="container">
+
+  <a href="index.html" class="back-link">
+    ← Back to downloader
+  </a>
+
+  <div class="page-heading">
+    <h1>Download your video</h1>
+    <p>Check your media and select an available download format.</p>
+  </div>
+
+  <section class="card">
+
+    <h2>Video information</h2>
+
+    <div class="video-info">
+
+      <video
+        id="preview"
+        class="preview"
+        controls
+        playsinline
+        preload="metadata">
+      </video>
+
+      <div class="info">
+
+        <h3 id="title">Loading media...</h3>
+
+        <p id="type">Format: Checking...</p>
+
+        <p id="duration">Duration: Checking...</p>
+
+        <p id="size">File size: Checking...</p>
+
+      </div>
+
+    </div>
+
+    <div class="url-box" id="sourceUrl"></div>
+
+  </section>
+
+  <section class="card">
+
+    <h2>Choose download format</h2>
+
+    <div class="format-tabs">
+
+      <button class="tab active" data-format="video">
+        MP4
+      </button>
+
+      <button class="tab" data-format="audio">
+        MP3
+      </button>
+
+    </div>
+
+    <div class="formats">
+
+      <div class="field">
+        <label for="format">Format</label>
+
+        <select id="format">
+          <option value="original">Original format</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="quality">Quality</label>
+
+        <select id="quality">
+          <option value="original">Original quality</option>
+        </select>
+      </div>
+
+      <button
+        class="download-btn"
+        id="downloadBtn"
+        disabled>
+        Download now
+      </button>
+
+      <div class="progress" id="progress">
+        <div class="progress-track">
+          <div class="progress-bar" id="bar"></div>
+        </div>
+
+        <div class="progress-text" id="progressText">
+          Preparing download...
+        </div>
+      </div>
+
+      <div class="message" id="message" role="status">
+        Checking media compatibility...
+      </div>
+
+      <div class="notice">
+        Only download content you own or have permission to download.
+        This frontend does not extract restricted platform streams or
+        perform audio/video conversion. MP3 and MP4 options are only
+        available when the original media already has that format.
+      </div>
+
+    </div>
+
+  </section>
+
+</main>
+
+<footer>
+  VideoMate © <span id="year"></span>
+  <p>Simple media downloading.</p>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+
+  const url = sessionStorage.getItem("videomate_url");
+
+  const preview = $("preview");
+  const format = $("format");
+  const quality = $("quality");
+  const downloadBtn = $("downloadBtn");
+  const message = $("message");
+
+  let mime = "";
+  let filename = "media-download";
+  let extension = "";
+  let activeType = "video";
+
+  $("year").textContent = new Date().getFullYear();
+
+  function showMessage(text, type = "") {
+    message.textContent = text;
+    message.className = "message " + type;
+  }
+
+  function setProgress(percent, text) {
+    $("progress").style.display = "block";
+    $("bar").style.width = percent + "%";
+    $("progressText").textContent = text;
+  }
+
+  function validUrl(value) {
+    try {
+      const parsed = new URL(value);
+
+      return ["http:", "https:"].includes(parsed.protocol)
+        && !parsed.username
+        && !parsed.password;
+    } catch {
+      return false;
+    }
+  }
+
+  function getExtension(value) {
+    try {
+      const path = new URL(value).pathname;
+      const match = path.match(/\.([a-z0-9]{2,5})$/i);
+
+      return match ? match[1].toLowerCase() : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function getMime(ext) {
+    const types = {
+      mp4: "video/mp4",
+      webm: "video/webm",
+      ogv: "video/ogg",
+      mp3: "audio/mpeg",
+      m4a: "audio/mp4",
+      aac: "audio/aac",
+      ogg: "audio/ogg",
+      wav: "audio/wav"
+    };
+
+    return types[ext] || "";
+  }
+
+  function getFilename(value) {
+    try {
+      return decodeURIComponent(
+        new URL(value).pathname.split("/").pop()
+      ) || "media-download";
+    } catch {
+      return "media-download";
+    }
+  }
+
+  function initializeFormats() {
+    format.innerHTML = "";
+
+    const original = document.createElement("option");
+    original.value = "original";
+    original.textContent = "Original format";
+    format.appendChild(original);
+
+    if (mime === "video/mp4") {
+      const option = document.createElement("option");
+      option.value = "mp4";
+      option.textContent = "MP4 Video";
+      format.appendChild(option);
+    }
+
+    if (mime === "audio/mpeg") {
+      const option = document.createElement("option");
+      option.value = "mp3";
+      option.textContent = "MP3 Audio";
+      format.appendChild(option);
+    }
+
+    quality.innerHTML = "";
+
+    const q = document.createElement("option");
+    q.value = "original";
+    q.textContent = "Original quality";
+    quality.appendChild(q);
+
+    document.querySelectorAll(".tab").forEach(tab => {
+      const selected = tab.dataset.format;
+
+      tab.disabled =
+        (selected === "video" && !mime.startsWith("video/")) ||
+        (selected === "audio" && !mime.startsWith("audio/"));
+
+      tab.classList.toggle(
+        "active",
+        (selected === "video" && mime.startsWith("video/")) ||
+        (selected === "audio" && mime.startsWith("audio/"))
+      );
+    });
+  }
+
+  async function getSize() {
+    try {
+      const response = await fetch(url, {
+        method: "HEAD"
+      });
+
+      const length = Number(
+        response.headers.get("content-length")
+      );
+
+      if (!response.ok || !length) {
+        return "Not available";
+      }
+
+      return (length / 1048576).toFixed(2) + " MB";
+    } catch {
+      return "Not available";
+    }
+  }
+
+  function loadMedia() {
+    if (!url || !validUrl(url)) {
+      showMessage("No valid URL found. Please return to the homepage.", "error");
+      downloadBtn.disabled = true;
+      return;
+    }
+
+    extension = getExtension(url);
+    mime = getMime(extension);
+    filename = getFilename(url);
+
+    $("title").textContent = filename;
+    $("sourceUrl").textContent = url;
+
+    $("type").textContent =
+      "Format: " + (extension || "Unknown").toUpperCase();
+
+    if (!mime) {
+      showMessage(
+        "This file extension is not recognized. Only supported direct media formats can be downloaded.",
+        "error"
+      );
+      return;
+    }
+
+    preview.src = url;
+    preview.load();
+
+    preview.onloadedmetadata = () => {
+      const seconds = preview.duration;
+
+      $("duration").textContent =
+        "Duration: " +
+        (Number.isFinite(seconds)
+          ? Math.floor(seconds / 60) + ":" +
+            String(Math.floor(seconds % 60)).padStart(2, "0")
+          : "Not available");
+    };
+
+    preview.onerror = () => {
+      showMessage(
+        "Preview unavailable. The server may block browser access or the URL may not be a direct media file.",
+        "error"
+      );
+    };
+
+    initializeFormats();
+
+    downloadBtn.disabled = false;
+
+    showMessage(
+      "Media information loaded. Select a compatible format.",
+      "success"
+    );
+
+    getSize().then(size => {
+      $("size").textContent = "File size: " + size;
+    });
+  }
+
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      if (tab.disabled) return;
+
+      activeType = tab.dataset.format;
+
+      document.querySelectorAll(".tab").forEach(item => {
+        item.classList.toggle("active", item === tab);
+      });
+
+      format.value = "original";
+    });
+  });
+
+  async function download() {
+    if (!mime || !url) return;
+
+    const selected = format.value;
+
+    if (selected === "mp4" && mime !== "video/mp4") {
+      showMessage("The source is not an MP4 file.", "error");
+      return;
+    }
+
+    if (selected === "mp3" && mime !== "audio/mpeg") {
+      showMessage(
+        "The source is not an MP3 file. Conversion requires a backend.",
+        "error"
+      );
+      return;
+    }
+
+    downloadBtn.disabled = true;
+    $("progress").style.display = "block";
+
+    showMessage("Downloading media...");
+
+    try {
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error("HTTP error " + response.status);
+      }
+
+      const contentType =
+        (response.headers.get("content-type") || "")
+        .split(";")[0].toLowerCase();
+
+      if (
+        contentType.includes("text/html") ||
+        contentType.includes("application/json")
+      ) {
+        throw new Error("The server returned a webpage, not a media file.");
+      }
+
+      const reader = response.body.getReader();
+      const total = Number(
+        response.headers.get("content-length")
+      );
+
+      const chunks = [];
+      let received = 0;
+
+      while (true) {
+        const result = await reader.read();
+
+        if (result.done) break;
+
+        chunks.push(result.value);
+        received += result.value.length;
+
+        if (total > 0) {
+          const percent = Math.round(received / total * 100);
+
+          setProgress(
+            percent,
+            "Downloading " + percent + "%"
+          );
+        } else {
+          setProgress(
+            0,
+            "Downloaded " +
+            (received / 1048576).toFixed(2) +
+            " MB"
+          );
+        }
+      }
+
+      const blob = new Blob(chunks, {
+        type: contentType || mime
+      });
+
+      if (!blob.size) {
+        throw new Error("Empty download.");
+      }
+
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      let outputName = filename;
+
+      if (selected === "mp4") {
+        outputName = outputName.replace(/\.[^.]+$/, "") + ".mp4";
+      } else if (selected === "mp3") {
+        outputName = outputName.replace(/\.[^.]+$/, "") + ".mp3";
+      }
+
+      link.href = objectUrl;
+      link.download = outputName;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setProgress(100, "Download completed.");
+
+      showMessage(
+        "Your download has been prepared successfully.",
+        "success"
+      );
+
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+
+    } catch (error) {
+      showMessage(
+        error.name === "TypeError"
+          ? "Browser blocked this download due to CORS restrictions."
+          : error.message,
+        "error"
+      );
+
+      $("progressText").textContent = "Download failed.";
+
+    } finally {
+      downloadBtn.disabled = false;
+    }
+  }
+
+  downloadBtn.addEventListener("click", download);
+
+  loadMedia();
+
+})();
+</script>
+
+</body>
+</html>
